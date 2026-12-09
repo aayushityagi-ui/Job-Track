@@ -2,13 +2,13 @@
 {
   "name": "server",
   "version": "1.0.0",
-  "description": "JobTrack Backend",
+  "description": "JobTrack Backend API",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": ["jobtrack", "backend", "api"],
+  "author": "Aayushi Tyagi",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
@@ -20,3 +20,4 @@
     "mongoose": "^9.11.4"
   }
 }
+s
