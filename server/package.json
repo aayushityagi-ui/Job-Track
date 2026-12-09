@@ -2,7 +2,7 @@
 {
   "name": "server",
   "version": "1.0.0",
-  "description": "JobTrack Backend API",
+  "description": "JobTrack Backend API for managing job applications using Node.js, Express and MongoDB",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
@@ -20,4 +20,3 @@
     "mongoose": "^9.11.4"
   }
 }
-s
