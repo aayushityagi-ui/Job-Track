@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import "./App.css";
 
+const API_URL = "https://job-track-backend-dyve.onrender.com";
+
 function App() {
   const [jobs, setJobs] = useState(() => {
     try {
@@ -14,22 +16,7 @@ function App() {
       console.error("Could not load saved jobs:", error);
     }
 
-    return [
-      {
-        id: 1,
-        company: "Google",
-        role: "Frontend Developer",
-        status: "Applied",
-        date: "2026-10-20",
-      },
-      {
-        id: 2,
-        company: "Microsoft",
-        role: "React Developer",
-        status: "Interview",
-        date: "2026-10-22",
-      },
-    ];
+    return [];
   });
 
   const [company, setCompany] = useState("");
@@ -37,26 +24,27 @@ function App() {
   const [status, setStatus] = useState("Applied");
   const [search, setSearch] = useState("");
   const [editingId, setEditingId] = useState(null);
+
   // Load jobs from MongoDB
-useEffect(() => {
-  async function fetchJobs() {
-    try {
-      const response = await fetch("http://localhost:5000/api/jobs");
+  useEffect(() => {
+    async function fetchJobs() {
+      try {
+        const response = await fetch(`${API_URL}/api/jobs`);
 
-      if (!response.ok) {
-        throw new Error("Could not fetch jobs");
+        if (!response.ok) {
+          throw new Error("Could not fetch jobs");
+        }
+
+        const data = await response.json();
+        setJobs(data);
+      } catch (error) {
+        console.error("Error loading jobs from MongoDB:", error);
       }
-
-      const data = await response.json();
-
-      setJobs(data);
-    } catch (error) {
-      console.error("Error loading jobs from MongoDB:", error);
     }
-  }
 
-  fetchJobs();
-}, []);
+    fetchJobs();
+  }, []);
+
   // Save jobs in browser localStorage
   useEffect(() => {
     try {
@@ -66,7 +54,7 @@ useEffect(() => {
     }
   }, [jobs]);
 
-  // Add a new job application to MongoDB
+  // Add or update a job application
   async function addJob(event) {
     event.preventDefault();
 
@@ -75,130 +63,105 @@ useEffect(() => {
       return;
     }
 
-   if (editingId !== null) {
-  const updatedJob = {
-    company: company.trim(),
-    role: role.trim(),
-    status: status,
-    date: new Date().toISOString().slice(0, 10),
-  };
-try {
-  const response = await fetch(
-    `http://localhost:5000/api/jobs/${editingId}`,
-    {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(updatedJob),
-    }
-  );
-
-  if (!response.ok) {
-    throw new Error("Failed to update job in MongoDB");
-  }
-
-  setJobs((previousJobs) =>
-    previousJobs.map((job) =>
-      job.id === editingId
-        ? { ...job, ...updatedJob }
-        : job
-    )
-  );
-
-  alert("Job updated successfully!");
-} catch (error) {
-  console.error("Error updating job:", error);
-  alert("Could not update job in MongoDB.");
-}
-
-  setEditingId(null);
-  setCompany("");
-  setRole("");
-  setStatus("Applied");
-
-  return;
-} const newJob = {
+    const jobData = {
       company: company.trim(),
       role: role.trim(),
-      status: status,
+      status,
       date: new Date().toISOString().slice(0, 10),
     };
 
     try {
-      const response = await fetch("http://localhost:5000/api/jobs", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(newJob),
+      if (editingId !== null) {
+        const response = await fetch(`${API_URL}/api/jobs/${editingId}`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(jobData),
+        });
+
+        if (!response.ok) {
+          throw new Error("Failed to update job");
+        }
+
+        setJobs((previousJobs) =>
+          previousJobs.map((job) =>
+            job.id === editingId ? { ...job, ...jobData } : job
+          )
+        );
+
+        alert("Job updated successfully!");
+      } else {
+        const response = await fetch(`${API_URL}/api/jobs`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(jobData),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Could not save job");
+        }
+
+        const savedJob = {
+          ...jobData,
+          id: data.jobId,
+        };
+
+        setJobs((previousJobs) => [savedJob, ...previousJobs]);
+        alert("Job application saved successfully!");
+      }
+
+      setEditingId(null);
+      setCompany("");
+      setRole("");
+      setStatus("Applied");
+    } catch (error) {
+      console.error("Error saving job:", error);
+      alert("Could not save job. Please check the backend connection.");
+    }
+  }
+
+  // Start editing a job application
+  function startEdit(job) {
+    setEditingId(job.id);
+    setCompany(job.company);
+    setRole(job.role);
+    setStatus(job.status);
+  }
+
+  // Delete a job application
+  async function deleteJob(id) {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this application?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+      const response = await fetch(`${API_URL}/api/jobs/${id}`, {
+        method: "DELETE",
       });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Could not save job");
+        throw new Error(data.message || "Could not delete application");
       }
 
-      const savedJob = {
-        ...newJob,
-        id: data.jobId,
-      };
+      setJobs((previousJobs) =>
+        previousJobs.filter((job) => job.id !== id)
+      );
 
-      setJobs((previousJobs) => [savedJob, ...previousJobs]);
-
-      setCompany("");
-      setRole("");
-      setStatus("Applied");
-
-      alert("Job application saved successfully!");
+      alert("Application deleted successfully!");
     } catch (error) {
-      console.error("Error saving job:", error);
-      alert("Could not save job. Please check that the backend is running.");
+      console.error("Delete error:", error);
+      alert("Server connection failed. Please check the backend.");
     }
   }
-// Start editing a job application
-function startEdit(job) {
-  setEditingId(job.id);
-  setCompany(job.company);
-  setRole(job.role);
-  setStatus(job.status);
-}
-  // Delete a job application
-  async function deleteJob(id) {
-  const confirmed = window.confirm(
-    "Are you sure you want to delete this application?"
-  );
-
-  if (!confirmed) {
-    return;
-  }
-
-  try {
-    const response = await fetch(
-      `http://localhost:5000/api/jobs/${id}`,
-      {
-        method: "DELETE",
-      }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      alert(data.message || "Could not delete application");
-      return;
-    }
-
-    setJobs((previousJobs) =>
-      previousJobs.filter((job) => job.id !== id)
-    );
-
-    alert("Application deleted successfully!");
-  } catch (error) {
-    console.error("Delete error:", error);
-    alert("Server connection failed. Please check the backend.");
-  }
-}
 
   // Search job applications
   const filteredJobs = jobs.filter((job) =>
@@ -257,7 +220,9 @@ function startEdit(job) {
 
       <section className="content-grid">
         <form className="panel job-form" onSubmit={addJob}>
-          <h2>Add an application</h2>
+          <h2>
+            {editingId !== null ? "Edit application" : "Add an application"}
+          </h2>
 
           <p className="muted">Record a new job opportunity.</p>
 
@@ -297,10 +262,23 @@ function startEdit(job) {
           </select>
 
           <button type="submit" className="primary-button">
-          {editingId !== null ? "Update application" : "+ Add application"}
-</button>
-            
-          
+            {editingId !== null ? "Update application" : "+ Add application"}
+          </button>
+
+          {editingId !== null && (
+            <button
+              type="button"
+              className="delete-button"
+              onClick={() => {
+                setEditingId(null);
+                setCompany("");
+                setRole("");
+                setStatus("Applied");
+              }}
+            >
+              Cancel editing
+            </button>
+          )}
         </form>
 
         <section className="panel applications">
@@ -339,9 +317,7 @@ function startEdit(job) {
 
                   <div className="job-info">
                     <h3>{job.role}</h3>
-
                     <p>{job.company}</p>
-
                     <small>Applied on {job.date}</small>
                   </div>
 
@@ -350,21 +326,21 @@ function startEdit(job) {
                       {job.status}
                     </span>
 
-            <button
-  type="button"
-  className="delete-button"
-  onClick={() => startEdit(job)}
->
-  Edit
-</button>
+                    <button
+                      type="button"
+                      className="delete-button"
+                      onClick={() => startEdit(job)}
+                    >
+                      Edit
+                    </button>
 
-<button
-  type="button"
-  className="delete-button"
-  onClick={() => deleteJob(job.id)}
->
-  Delete
-</button>
+                    <button
+                      type="button"
+                      className="delete-button"
+                      onClick={() => deleteJob(job.id)}
+                    >
+                      Delete
+                    </button>
                   </div>
                 </article>
               ))}
